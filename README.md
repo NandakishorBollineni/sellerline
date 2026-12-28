@@ -16,7 +16,7 @@ Built for the [Twilio Voice AI Hackathon](https://twilio.devpost.com/) with Twil
 | Piece | State |
 | --- | --- |
 | Agent, guardrails, state machine, tools, SMS, handoff | Written and unit-tested |
-| End-to-end call over the real Conversation Relay WebSocket protocol | Tested against a local WebSocket client that speaks Twilio's messages (18 tests) |
+| End-to-end call over the real Conversation Relay WebSocket protocol | Tested against a local WebSocket client that speaks Twilio's messages (23 tests) |
 | A live PSTN call | **Not yet run.** Conversation Relay is not available on a Twilio trial account, and this build was written before the account was upgraded |
 | Demo video, Devpost submission | Pending the live call |
 
@@ -73,7 +73,7 @@ number that must never be said out loud, that is the right trade.
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env          # fill in GEMINI_API_KEY and the Twilio values
+cp .env.example .env          # fill in GROQ_API_KEY and the Twilio values
 export $(grep -v '^#' .env | xargs)
 
 # text mode, no Twilio, no key needed (rule-based stub model)
@@ -91,7 +91,7 @@ local work, `ngrok http 8000` and set `PUBLIC_HOST` to the tunnel host.
 
 | Variable | Why |
 | --- | --- |
-| `LLM_PROVIDER` | `gemini`, `openai`, `anthropic`, or `stub` (offline, rule-based, used by the tests) |
+| `LLM_PROVIDER` | `groq`, `gemini`, `openai`, `anthropic`, or `stub` (offline, rule-based, used by the tests) |
 | `PUBLIC_HOST` | Builds the `wss://…/ws` URL Conversation Relay connects to |
 | `TRANSFER_NUMBER` | Where "put me through" dials. Empty means a polite hangup |
 | `SILENCE_NUDGE_SECONDS`, `MAX_NUDGES` | How long to wait before checking the caller is still there |
@@ -100,7 +100,7 @@ local work, `ngrok http 8000` and set `PUBLIC_HOST` to the tunnel host.
 ## Tests
 
 ```bash
-python -m pytest -q      # 18 tests, no network, no Twilio account
+python -m pytest -q      # 23 tests, no network, no Twilio account
 ```
 
 - `tests/test_guardrails.py` - prices blocked, years and mileage allowed, two questions cut
@@ -109,10 +109,26 @@ python -m pytest -q      # 18 tests, no network, no Twilio account
   DTMF handoff, interruption note, partial prompts ignored, silence nudge.
 - `tests/test_ws_call.py` - boots the real FastAPI app, connects a real WebSocket client,
   speaks Conversation Relay's messages at it, and asserts on what the caller would have
-  heard, on the TwiML, and on the `<Dial>` transfer.
+  heard, on the TwiML, and on the `<Dial>` transfer. One test drops the socket mid-call
+  and reconnects, and checks the session resumes with its slots intact.
+- `tests/test_llm.py` - the Groq provider path and its fallback model.
 
 The stub model exists so those tests can run offline. It is a regex rule engine, not the
 model behind a real call.
+
+## Read a call without a phone
+
+`scripts/trace_call.py` runs a whole call through the real session code and prints every
+Conversation Relay frame in both directions, the guardrail decisions, the SMS and the
+record that gets written. The output is committed as `docs/sample-trace.txt`, so the flow
+can be read in the repo:
+
+```bash
+python scripts/trace_call.py
+```
+
+It uses the offline model. It is a protocol trace, not a recording of a phone call, and
+the file says so.
 
 ## Layout
 
@@ -122,13 +138,16 @@ sellerline/
   session.py      the call: state machine, turns, guardrails, handoff
   guardrails.py   what the agent may not say
   slots.py        the intake script and slot validation
-  llm.py          provider adapter (gemini / openai / anthropic / stub)
+  llm.py          provider adapter (groq / gemini / openai / anthropic / stub)
   tools.py        catalogue lookup, inspection windows, matching
   store.py        leads.jsonl and per-call transcripts
   twilio_sms.py   the post-call text
   simulate.py     text-mode call
 docs/
-  architecture.md, architecture.svg, demo-script.md, devpost-description.md
+  architecture.md, architecture.svg, deploy.md, demo-script.md,
+  devpost-description.md, sample-trace.txt, youtube.md
+scripts/
+  trace_call.py
 ```
 
 ## Limits
@@ -140,6 +159,10 @@ docs/
 - One language (en-US). Conversation Relay's `<Language>` element would add more.
 - Latency is whatever the model takes, plus one buffered reply. On a phone line that is
   fine at Flash-class speeds and noticeable with a slow model.
+- On a free host the service sleeps when idle and takes 30-60 seconds to wake, which is
+  longer than Twilio waits for a webhook. Keep it warm with a ping to `/healthz` every ten
+  minutes (see `docs/deploy.md`), or run a paid instance.
+- The lead store is a file on disk. On a free host it resets on every deploy.
 
 ## License
 
