@@ -7,8 +7,12 @@ services:
     startCommand: uvicorn sellerline.app:app --host 0.0.0.0 --port $PORT --proxy-headers
     envVars:
       - key: LLM_PROVIDER
-        value: gemini
-      - key: GEMINI_API_KEY
+        value: groq
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_FALLBACK_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_API_KEY
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
