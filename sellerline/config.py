@@ -15,8 +15,10 @@ def _f(name: str, default: float) -> float:
 @dataclass
 class Settings:
     # --- model ---
-    llm_provider: str = "stub"          # stub | gemini | openai | anthropic
+    llm_provider: str = "stub"          # stub | groq | gemini | openai | anthropic
     llm_model: str = ""
+    groq_api_key: str = ""
+    groq_fallback_model: str = ""
     gemini_api_key: str = ""
     openai_api_key: str = ""
     anthropic_api_key: str = ""
@@ -43,6 +45,7 @@ class Settings:
 def get_settings() -> Settings:
     provider = os.environ.get("LLM_PROVIDER", "stub").strip().lower()
     default_model = {
+        "groq": "openai/gpt-oss-120b",
         "gemini": "gemini-2.5-flash",
         "openai": "gpt-4.1-mini",
         "anthropic": "claude-sonnet-4-5",
@@ -50,6 +53,8 @@ def get_settings() -> Settings:
     return Settings(
         llm_provider=provider,
         llm_model=os.environ.get("LLM_MODEL", default_model),
+        groq_api_key=os.environ.get("GROQ_API_KEY", ""),
+        groq_fallback_model=os.environ.get("GROQ_FALLBACK_MODEL", "llama-3.3-70b-versatile"),
         gemini_api_key=os.environ.get("GEMINI_API_KEY", ""),
         openai_api_key=os.environ.get("OPENAI_API_KEY", ""),
         anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
