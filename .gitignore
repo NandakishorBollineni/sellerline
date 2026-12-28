@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/leads.jsonl
+data/transcripts/
+data/handoffs/
+.pytest_cache/
