@@ -1,0 +1,54 @@
+=== Conversation Relay trace (offline model, fake socket) ===
+Twilio -> server   {"type": "setup", "sessionId": "VXtrace0001", "callSid": "CAtrace0001", "from": "+919876500000", "to": "+15550001111", "direction": "inbound", "callStatus": "RINGING", "customParameters": {"desk": "northgate"}}
+Twilio -> server   {"type": "prompt", "voicePrompt": "Hi, I'm calling about selling my car.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it. What's the year, make and model?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "It's a 2021 Hyundai Creta.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it. Roughly how many miles are on it?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "Just tell me the price first, what will you pay?", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "I don't give numbers on this call; the valuation desk does the pricing. Roughly how many miles are on it?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "Fine. Around 45,000 km.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it, 45,000 km. How's the condition - any accidents, warning lights, or body damage?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "No accidents, tyres are new.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it. Is the title in your name, and is there still a loan on it?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "It's registered in my name, the loan is closed.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it. Where is the car parked right now?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "Parked in Gachibowli.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it. How soon are you hoping to sell?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "I want to sell this month.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Got it. And when's a good window for the valuation desk to call you back?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "Mornings are better.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "So that's a 2021 Hyundai Creta, 45,000 km, condition: No accidents, tyres are new, title: It's registered in my name, the loan is closed, at Gachibowli, timeline: This month. Did I get that right?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "Yes, that's correct.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Thanks. Your reference ends in 0 0 0 1. I can get it inspected tomorrow at ten in the morning, the day after at two in the afternoon, and the following morning at half past eleven. Which of those works best?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "The first one, tomorrow at ten.", "last": true, "lang": "en-US"}
+SERVER -> Twilio   text(last=true)  "Booked for tomorrow at ten in the morning. Can I text you the reference and the address?"
+Twilio -> server   {"type": "prompt", "voicePrompt": "Yes please, text me the details.", "last": true, "lang": "en-US"}
+TWILIO MESSAGING -> +919876500000  Northgate Motors: intake SL-261228-0001. Inspection tomorrow at ten in the morning. Reply STOP to opt out.
+SERVER -> Twilio   text(last=true)  "Done - it's on its way. The valuation desk will call you inside the hour. Thanks for calling Northgate."
+SERVER -> Twilio   {"type": "end", "handoffData": "{\"outcome\": \"complete\", \"reason\": null, \"reference\": \"SL-261228-0001\", \"slots\": {\"item\": \"Hi, I'm calling about selling my car\", \"vehicle\": \"2021 Hyundai Creta\", \"mileage\": 45000, \"condition\": \"No accidents, tyres are new\", \"ownership\": \"It's registered in my name, the loan is closed\", \"location\": \"Gachibowli\", \"timeline\": \"This month\", \"callback_window\": \"Mornings are better\"}, \"inspection\": {\"index\": 1, \"start\": \"2026-12-29T10:00:00\", \"label\": \"tomorrow at ten in the morning\"}, \"violations\": [], \"price_requests\": 1}"}
+
+=== the guardrail, forced (a model that ignores its instructions) ===
+model would have said  "Honestly, a Creta like that is worth about 8,50,000 rupees. How's the condition?"
+guardrail              violations=['price']
+caller actually hears  "I don't put a number on it myself - the valuation desk owns that, and they'd rather see the whole picture than guess. How's the condition?"
+
+=== record written to the lead store ===
+{
+  "reference": "SL-261228-0001",
+  "slots": {
+    "item": "Hi, I'm calling about selling my car",
+    "vehicle": "2021 Hyundai Creta",
+    "mileage": 45000,
+    "condition": "No accidents, tyres are new",
+    "ownership": "It's registered in my name, the loan is closed",
+    "location": "Gachibowli",
+    "timeline": "This month",
+    "callback_window": "Mornings are better"
+  },
+  "inspection": {
+    "index": 1,
+    "start": "2026-12-29T10:00:00",
+    "label": "tomorrow at ten in the morning"
+  },
+  "price_requests": 1
+}
