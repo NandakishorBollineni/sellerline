@@ -15,7 +15,7 @@ from typing import Awaitable, Callable, Optional
 
 from . import guardrails, llm, tools
 from .config import Settings, get_settings
-from .slots import SLOT_BY_KEY, SLOT_ORDER, validate
+from .slots import SLOT_BY_KEY, SLOT_ORDER, clean_text, parse_mileage, parse_year, validate
 from .store import LeadStore
 
 Send = Callable[[dict], Awaitable[None]]
@@ -78,6 +78,7 @@ class SellerSession:
         self.mileage_unit = "miles"
         self.closed = False
 
+        self.reconnect_count = 0
         self.interrupted = False
         self.interrupt_fragment = ""
         self.prompts_seen = 0
@@ -106,6 +107,11 @@ class SellerSession:
         elif kind == "error":
             self.violations.append("twilio_error:" + str(message.get("description"))[:160])
         # "info" and unknown types are ignored on purpose
+
+    def rebind(self, send: Send) -> None:
+        """A dropped socket came back: keep the conversation, swap the pipe."""
+        self.send = send
+        self.reconnect_count += 1
 
     def _on_setup(self, message: dict) -> None:
         self.call_sid = message.get("callSid") or ""
@@ -168,6 +174,8 @@ class SellerSession:
             from .slots import detect_unit
 
             self.mileage_unit = detect_unit(caller_text)
+        if required and required not in self.slots:
+            self._fallback_extract(required, caller_text)
         next_slot = self._required_slot()
         if next_slot is None:
             self.stage = "confirm"
@@ -292,7 +300,8 @@ class SellerSession:
                 f"NOTE: the caller interrupted you mid-sentence after "
                 f"{self.interrupt_fragment!r}. Acknowledge briefly and do not repeat yourself."
             )
-            self.interrupted = False
+            self.reconnect_count = 0
+        self.interrupted = False
         if self.slots:
             extra.append("KNOWN: " + json.dumps(self.slots))
         if self._turns_on_slot >= 2 and required:
@@ -329,6 +338,34 @@ class SellerSession:
                     from .slots import detect_unit
 
                     self.mileage_unit = detect_unit(str(value))
+
+    def _fallback_extract(self, required: str, caller_text: str) -> None:
+        """If the model missed an obvious answer, take it from the caller's own words.
+
+        Deliberately narrow: a number for mileage, a model year for the vehicle, and
+        any short answer for what they are selling. Everything else stays the model's
+        job, because guessing there is how a phone agent invents facts.
+        """
+        text = (caller_text or "").strip()
+        if not text:
+            return
+        if required == "mileage":
+            miles = parse_mileage(text)
+            if miles is not None and 100 <= miles <= 500_000:
+                self.slots["mileage"] = miles
+                self.violations.append("fallback:mileage")
+        elif required == "vehicle":
+            year = parse_year(text)
+            if year:
+                cleaned = clean_text(text)
+                if len(cleaned) >= 4:
+                    self.slots["vehicle"] = cleaned[:80]
+                    self.violations.append("fallback:vehicle")
+        elif required == "item":
+            cleaned = clean_text(text)
+            if 3 <= len(cleaned) <= 80:
+                self.slots["item"] = cleaned
+                self.violations.append("fallback:item")
 
     def _summary(self) -> str:
         parts = []
