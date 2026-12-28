@@ -62,11 +62,17 @@ rather text the caller than book a slot.
 ## Built with
 
 twilio-conversation-relay, twilio-voice, twilio-messaging, python, fastapi, websockets,
-gemini, deepgram, google-tts
+groq, deepgram, google-tts
+
+## Reading the flow without a phone
+
+`scripts/trace_call.py` runs a whole call through the real session code and prints every
+Conversation Relay frame in both directions, the guardrail decisions, the SMS and the
+record written at the end. Its output is committed as `docs/sample-trace.txt`.
 
 ## Honest status
 
-The agent, guardrails, booking and handoff are covered by 18 tests that run without a
+The agent, guardrails, booking and handoff are covered by 23 tests that run without a
 Twilio account, including a full call driven over a real WebSocket against the real
 Conversation Relay protocol. The demo video shows a live call on a paid Twilio account;
 Conversation Relay is not available on a free trial, which is why the build waited on the
