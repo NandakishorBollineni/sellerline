@@ -164,3 +164,23 @@ def test_caller_who_says_nothing_gets_one_nudge_then_nothing_more():
     asyncio.run(go())
     assert session.nudges_sent == 1
     assert any("Still there" in u for u in rec.utterances())
+
+
+def test_a_missed_slot_is_taken_from_the_callers_words():
+    """The rule-based stub misses "45,000 km" as mileage; the code must not stall."""
+    from sellerline.session import SellerSession
+
+    settings = make_settings(data_dir=_fresh_data_dir("fallback"))
+    rec = Recorder()
+    session = SellerSession(send=rec, settings=settings, store=LeadStore(settings.data_dir))
+
+    async def go():
+        await session.handle({"type": "setup", "callSid": "CAfb", "sessionId": "VX6",
+                              "from": "+9198", "to": "+1555"})
+        await session.handle({"type": "prompt", "voicePrompt": "I want to sell my car", "last": True})
+        await session.handle({"type": "prompt", "voicePrompt": "It's a 2019 Honda City", "last": True})
+        await session.handle({"type": "prompt", "voicePrompt": "45,000 km on the clock", "last": True})
+
+    asyncio.run(go())
+    assert session.slots.get("mileage") == 45000
+    assert session.mileage_unit == "km"
