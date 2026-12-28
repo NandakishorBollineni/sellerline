@@ -82,7 +82,14 @@ async def complete(system: str, messages: list[dict], settings: Settings) -> LLM
         from . import stub_llm  # imported here: stub_llm imports LLMReply from this module
 
         return stub_llm.respond(system, messages)
-    if provider == "gemini":
+    if provider == "groq":
+        try:
+            raw = await _groq(system, messages, settings)
+        except LLMError:
+            if not settings.groq_fallback_model:
+                raise
+            raw = await _groq(system, messages, settings, model=settings.groq_fallback_model)
+    elif provider == "gemini":
         raw = await _gemini(system, messages, settings)
     elif provider == "openai":
         raw = await _openai(system, messages, settings)
@@ -99,6 +106,26 @@ async def _post(url: str, *, headers: dict, json_body: dict, timeout: float) -> 
     if resp.status_code >= 400:
         raise LLMError(f"{resp.status_code} from model API: {resp.text[:300]}")
     return resp.json()
+
+
+async def _groq(system: str, messages: list[dict], s: Settings, model: str = "") -> str:
+    """Groq speaks the OpenAI chat-completions shape; only the host and the key differ."""
+    if not s.groq_api_key:
+        raise LLMError("GROQ_API_KEY is not set")
+    body = {
+        "model": model or s.llm_model,
+        "temperature": 0.4,
+        "max_tokens": 400,
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "system", "content": system}] + messages,
+    }
+    data = await _post(
+        "https://api.groq.com/openai/v1/chat/completions",
+        headers={"Authorization": f"Bearer {s.groq_api_key}"},
+        json_body=body,
+        timeout=s.llm_timeout_seconds,
+    )
+    return data["choices"][0]["message"]["content"]
 
 
 async def _gemini(system: str, messages: list[dict], s: Settings) -> str:
