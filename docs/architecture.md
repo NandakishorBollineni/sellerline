@@ -43,7 +43,7 @@
 
 - The guardrail needs the whole sentence before any of it becomes audio. Buffering one
   reply makes that possible; streaming tokens as the model emits them does not.
-- One contract runs on Gemini, OpenAI or Anthropic without changing the agent.
+- One contract runs on Groq, Gemini, OpenAI or Anthropic without changing the agent.
 - The tests can drive the exact same code path with a rule-based stand-in model.
 
 The cost is latency: one full generation per turn rather than token-by-token speech. On a
